@@ -1,0 +1,214 @@
+﻿TYPE "UDT_HMI_Wodkte"
+VERSION : 0.1
+   STRUCT
+      DELTA : Real := 3.0;   // Delta zum einschalten der Pumpe
+      MAX_TEMP : Real := 95.0;   // maximale Pufferspeichertemperatur
+      Temp_Pumpe_ein : Real := 60.0;   // Temperatur ueber der die Pumpe einschalten soll
+      TEMP_SPEICHER : Real;   // aktuelle Temperatur Pufferspeicher
+      TEMP_OFEN : Real;   // aktuelle Temperatur Ofen
+      TEMP_max_Pumpe_an : Real;   // Temperatur die max. erreicht wurde während Pumpe lief
+      HMI_PUMPE_EIN : Bool;   // HMI Anzeige Pumpe ein
+      HMI_FÜHLER_PUFFER_GESTÖRT : Bool;   // HMI Anzeige Fühler Puffer gestört
+      HMI_FÜHLER_OFEN_GESTÖRT : Bool;   // HMI Anzeige Fühler Ofen gestört
+      HMI_Taste_ein : Bool;   // HMI Taste ein
+      HMI_Taste_aus : Bool;   // HMI Taste aus
+   END_STRUCT;
+
+END_TYPE
+
+FUNCTION_BLOCK "FB0150_WODTKE_OFEN"
+TITLE = FB0150_WODTKE_OFEN
+{ S7_Optimized_Access := 'TRUE' }
+AUTHOR : Claude
+FAMILY : Heizung
+VERSION : 1.0
+//Speicherladepumpe Wodtke Kaminofen, Nachbau ET2
+   VAR_INPUT 
+      Ix_Blinktakt { ExternalVisible := 'False'} : Bool;   // [Signale] Blinktakt 1Hz
+      Ii_Fühler_Puffer { ExternalVisible := 'False'} : Int;   // [Messwerte] Fuehler Pufferspeicher PT1000 (1/10 Grad C)
+      Ii_Fühler_Ofen { ExternalVisible := 'False'} : Int;   // Fuehler Ofen (Wasserwaermetauscher) PT1000 (1/10 Grad C)
+   END_VAR
+
+   VAR_OUTPUT 
+      Ox_Pumpe_an { ExternalVisible := 'False'} : Bool;   // [Ergebnis] Speicherladepumpe an
+      Ox_LED { ExternalVisible := 'False'} : Bool;   // Ofen-LED: Puffer voll (Dauer) / Stoerung oder Pumpe laeuft (blinkt)
+   END_VAR
+
+   VAR_IN_OUT 
+      IOudt_HMI : "UDT_HMI_Wodkte";   // [HMI] Parameter, Anzeigen und Tasten
+   END_VAR
+
+   VAR 
+      Stmr_Diff {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // [Abschaltlogik] Ofen 2K unter Puffer-Maximum, 10 min
+      Stmr_Drop {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Puffer 3K unter Puffer-Maximum, 5 min
+      Stmr_Cold {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Ofen 0,5K unter Puffer, 15 min
+      Stmr_Lock {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Wiedereinschaltsperre
+      Stmr_Manual {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Dauer Handlauf
+      Sx_PumpAuto : Bool;   // [Merker] Automatik: Pumpe angefordert
+      Sx_Manual : Bool;   // Handlauf ueber HMI aktiv
+      Sx_Lock : Bool;   // Wiedereinschaltsperre aktiv
+      Sx_BufferFull : Bool;   // Puffer voll (mit Hysterese)
+      Sx_LedFull : Bool;   // LED Puffer voll (mit Hysterese)
+      Sr_BufferMax : Real;   // hoechste Puffertemperatur seit Pumpenstart
+      Sx_StopOvenCold : Bool;   // [Diagnose] letzte Abschaltung: Ofen zu kalt
+      Sx_StopDiff : Bool;   // letzte Abschaltung: Ofen unter Puffer-Maximum
+      Sx_StopDrop : Bool;   // letzte Abschaltung: Puffer kuehlt ab
+      Sx_StopCold : Bool;   // letzte Abschaltung: Ofen kaelter als Puffer
+   END_VAR
+
+   VAR_TEMP 
+      Tr_Buffer : Real;   // [Arbeitswerte] Temperatur Puffer
+      Tr_Oven : Real;   // Temperatur Ofen
+      Tx_ErrBuffer : Bool;   // Fuehlerfehler Puffer
+      Tx_ErrOven : Bool;   // Fuehlerfehler Ofen
+      Tx_Error : Bool;   // ein Fuehlerfehler liegt an
+      Tx_Pump : Bool;   // Arbeitswert Ox_Pumpe_an
+      Tx_Led : Bool;   // Arbeitswert Ox_LED
+   END_VAR
+
+   VAR CONSTANT 
+      HYST_OVEN : Real := 5.0;   // [Konstanten] Ofen-Hysterese: aus bei Temp_Pumpe_ein - HYST_OVEN
+      TEMP_EMERGENCY : Real := 85.0;   // ab dieser Ofentemperatur laeuft die Pumpe zwangsweise
+      LOCK_TIME : Time := T#10M;   // Pause nach Abschaltung durch Abschaltlogik oder Taste Aus
+      MANUAL_TIME : Time := T#5M;   // maximale Dauer Handlauf
+   END_VAR
+
+
+BEGIN
+	(*
+	FB0150_WODTKE_OFEN  -  Speicherladepumpe Kaminofen (S7-1500, SCL), Nachbau Wodtke ET2
+
+	 V1.0 - 26.12.2026
+	        - Fuehlerfehler: Pumpe ein (wie ET2)
+	        - Ofen-Hysterese und Wiedereinschaltsperre, damit die Abschaltlogik wirksam bleibt
+	        - Zwangslauf ab 85 Grad Ofentemperatur (nicht bei vollem Puffer)
+	        - Handlauf ueber HMI-Taste, maximal 5 min
+	        - Namenskonvention, ein Schreibblock am Ende, HMI-Datentyp unveraendert
+
+	 Namenskonvention:
+	   I = Input, O = Output, IO = InOut, S = Static, T = Temp
+	   x = Bool, r = Real, i = Int, tmr = Timer, udt = Datentyp
+	*)
+
+	// ======================================================
+	// 0) MESSWERTE EINLESEN UND PRUEFEN (0..130 Grad C)
+	// ======================================================
+	#Tr_Buffer := INT_TO_REAL(#Ii_Fühler_Puffer) / 10.0;
+	#Tr_Oven := INT_TO_REAL(#Ii_Fühler_Ofen) / 10.0;
+	#Tx_ErrBuffer := (#Tr_Buffer < 0.0) OR (#Tr_Buffer > 130.0);
+	#Tx_ErrOven := (#Tr_Oven < 0.0) OR (#Tr_Oven > 130.0);
+	#Tx_Error := #Tx_ErrBuffer OR #Tx_ErrOven;
+	IF #Tx_ErrBuffer THEN
+	    #Tr_Buffer := 0.0;
+	END_IF;
+	IF #Tx_ErrOven THEN
+	    #Tr_Oven := 0.0;
+	END_IF;
+
+	// ======================================================
+	// 1) PUFFER VOLL (ab MAX_TEMP - 3K, frei unter MAX_TEMP - 6K)
+	// ======================================================
+	IF #Tr_Buffer >= (#IOudt_HMI.MAX_TEMP - 3.0) THEN
+	    #Sx_BufferFull := TRUE;
+	ELSIF #Tr_Buffer < (#IOudt_HMI.MAX_TEMP - 6.0) THEN
+	    #Sx_BufferFull := FALSE;
+	END_IF;
+
+	// ======================================================
+	// 2) WIEDEREINSCHALTSPERRE
+	// ======================================================
+	#Stmr_Lock(IN := #Sx_Lock, PT := #LOCK_TIME);
+	IF #Stmr_Lock.Q THEN
+	    #Sx_Lock := FALSE;
+	END_IF;
+
+	// ======================================================
+	// 3) AUTOMATIK EINSCHALTEN
+	// ======================================================
+	IF NOT #Sx_PumpAuto AND NOT #Sx_Lock AND NOT #Sx_BufferFull AND NOT #Tx_Error
+	    AND (#Tr_Oven >= #IOudt_HMI.Temp_Pumpe_ein)
+	    AND ((#Tr_Oven - #Tr_Buffer) > #IOudt_HMI.DELTA) THEN
+	    #Sx_PumpAuto := TRUE;
+	    #Sr_BufferMax := #Tr_Buffer;
+	    #Sx_StopOvenCold := FALSE;
+	    #Sx_StopDiff := FALSE;
+	    #Sx_StopDrop := FALSE;
+	    #Sx_StopCold := FALSE;
+	END_IF;
+
+	IF #Sx_PumpAuto AND (#Tr_Buffer > #Sr_BufferMax) THEN
+	    #Sr_BufferMax := #Tr_Buffer;
+	END_IF;
+
+	// ======================================================
+	// 4) ABSCHALTLOGIK: Ofen liefert nichts mehr
+	//    (Puffer nicht durch den kalten Ofen leerpumpen)
+	// ======================================================
+	#Stmr_Diff(IN := #Sx_PumpAuto AND ((#Sr_BufferMax - #Tr_Oven) > 2.0), PT := T#10M);
+	#Stmr_Drop(IN := #Sx_PumpAuto AND ((#Sr_BufferMax - #Tr_Buffer) > 3.0), PT := T#5M);
+	#Stmr_Cold(IN := #Sx_PumpAuto AND ((#Tr_Buffer - #Tr_Oven) > 0.5), PT := T#15M);
+
+	IF #Sx_PumpAuto THEN
+	    IF #Tx_Error THEN
+	        // Automatik verwerfen, die Pumpe laeuft ueber den Fehlerzweig
+	        #Sx_PumpAuto := FALSE;
+	    ELSIF #Tr_Oven < (#IOudt_HMI.Temp_Pumpe_ein - #HYST_OVEN) THEN
+	        #Sx_StopOvenCold := TRUE;
+	        #Sx_PumpAuto := FALSE;
+	    ELSIF #Stmr_Diff.Q OR #Stmr_Drop.Q OR #Stmr_Cold.Q
+	        OR #Sx_BufferFull OR #IOudt_HMI.HMI_Taste_aus THEN
+	        #Sx_StopDiff := #Stmr_Diff.Q;
+	        #Sx_StopDrop := #Stmr_Drop.Q;
+	        #Sx_StopCold := #Stmr_Cold.Q;
+	        #Sx_Lock := TRUE;
+	        #Sx_PumpAuto := FALSE;
+	    END_IF;
+	END_IF;
+
+	// ======================================================
+	// 5) HANDLAUF UEBER HMI
+	// ======================================================
+	IF #IOudt_HMI.HMI_Taste_ein THEN
+	    #Sx_Manual := TRUE;
+	END_IF;
+	#Stmr_Manual(IN := #Sx_Manual, PT := #MANUAL_TIME);
+	IF #Stmr_Manual.Q OR #IOudt_HMI.HMI_Taste_aus THEN
+	    #Sx_Manual := FALSE;
+	END_IF;
+
+	// ======================================================
+	// 6) PUMPE UND LED (Schutzfunktionen haben Vorrang)
+	// ======================================================
+	#Tx_Pump := #Sx_PumpAuto OR #Sx_Manual OR #Tx_Error
+	    OR ((#Tr_Oven >= #TEMP_EMERGENCY) AND NOT #Sx_BufferFull);
+
+	// LED Puffer voll wie ET2: ab MAX_TEMP - DELTA - 22K, Hysterese 3K
+	IF #Tr_Buffer > (#IOudt_HMI.MAX_TEMP - #IOudt_HMI.DELTA - 22.0) THEN
+	    #Sx_LedFull := TRUE;
+	ELSIF #Tr_Buffer < (#IOudt_HMI.MAX_TEMP - #IOudt_HMI.DELTA - 25.0) THEN
+	    #Sx_LedFull := FALSE;
+	END_IF;
+
+	IF #Tx_Error THEN
+	    #Tx_Led := #Ix_Blinktakt;
+	ELSIF #Sx_LedFull THEN
+	    #Tx_Led := TRUE;
+	ELSE
+	    #Tx_Led := #Tx_Pump AND #Ix_Blinktakt;
+	END_IF;
+
+	// ======================================================
+	// 7) AUSGAENGE UND HMI SCHREIBEN (einziger Schreibzugriff)
+	// ======================================================
+	#Ox_Pumpe_an := #Tx_Pump;
+	#Ox_LED := #Tx_Led;
+	#IOudt_HMI.TEMP_SPEICHER := #Tr_Buffer;
+	#IOudt_HMI.TEMP_OFEN := #Tr_Oven;
+	#IOudt_HMI.TEMP_max_Pumpe_an := #Sr_BufferMax;
+	#IOudt_HMI.HMI_PUMPE_EIN := #Tx_Pump;
+	#IOudt_HMI.HMI_FÜHLER_PUFFER_GESTÖRT := #Tx_ErrBuffer;
+	#IOudt_HMI.HMI_FÜHLER_OFEN_GESTÖRT := #Tx_ErrOven;
+	#IOudt_HMI.HMI_Taste_ein := FALSE;
+	#IOudt_HMI.HMI_Taste_aus := FALSE;
+END_FUNCTION_BLOCK
+

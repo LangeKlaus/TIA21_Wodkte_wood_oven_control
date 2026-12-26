@@ -1,0 +1,33 @@
+# TIA21 Wodtke Wood Oven Control
+
+Speicherladepumpe für einen wassergeführten Wodtke-Kaminofen auf einer **Siemens S7-1511** (TIA Portal V21, SCL).
+Nachbau der Funktion des Wodtke-Elektronikthermostats **ET 2**, ergänzt um eine Abschaltlogik, damit der warme
+Pufferspeicher nicht durch den ausgebrannten Ofen gepumpt wird.
+
+**Aktuelle Version:** Baustein `FB0150_WODTKE_OFEN` V1.0 (26.12.2026), siehe [CHANGELOG](CHANGELOG.md).
+
+## Funktionen
+
+- Einschalten ab `Temp_Pumpe_ein` (HMI, z. B. 60 °C) und Ofen mehr als `DELTA` wärmer als der Puffer.
+- Ausschalten 5 K unter der Einschalttemperatur oder durch die Abschaltlogik, danach 10 min Sperre.
+- Zwangslauf ab 85 °C Ofentemperatur, solange der Puffer nicht voll ist.
+- Pumpe ein bei Fühlerfehler, Pumpe aus bei vollem Puffer.
+- Ofen-LED für „Puffer voll“, Betrieb und Störung; Handlauf über HMI (max. 5 min).
+
+## Ordnerstruktur
+
+```
+plc/src/        FB0150_WODTKE_OFEN.scl (Baustein und Datentyp UDT_HMI_Wodkte)
+plc/examples/   Beispielaufruf
+docs/           Bausteinbeschreibung
+```
+
+## Hinweise
+
+- Mit KI-Unterstützung (Claude) erstellt, noch nicht in TIA übersetzt und nicht an der Anlage getestet.
+- Die SPS-Logik ersetzt nicht die thermische Ablaufsicherung des Ofens.
+- Kein Produkt der wodtke GmbH.
+
+## Lizenz
+
+[MIT](LICENSE), Nutzung auf eigene Verantwortung, ohne Gewährleistung.

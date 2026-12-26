@@ -1,0 +1,41 @@
+FB0150_WODTKE_OFEN - Speicherladepumpe Kaminofen (Nachbau Wodtke ET 2)
+TIA Portal / S7-1500 (SCL), Version 1.0, Stand 26.12.2026
+================================================================================
+
+1. SCHNITTSTELLE
+  Ix_Blinktakt       Bool   Blinktakt 1 Hz
+  Ii_Fühler_Puffer   Int    Puffertemperatur in 1/10 Grad C
+  Ii_Fühler_Ofen     Int    Ofentemperatur in 1/10 Grad C
+  Ox_Pumpe_an        Bool   Speicherladepumpe
+  Ox_LED             Bool   Ofen-LED
+  IOudt_HMI          UDT_HMI_Wodkte: DELTA (3.0), MAX_TEMP (95.0), Temp_Pumpe_ein (60.0), Anzeigen, Tasten
+
+2. PUMPE
+  Ein (Automatik): Ofen >= Temp_Pumpe_ein UND Ofen - Puffer > DELTA UND Puffer nicht voll UND keine Sperre
+  Aus:
+    Ofen < Temp_Pumpe_ein - 5 K                                (ohne Sperre)
+    Ofen mehr als 2 K unter Puffer-Maximum, 10 min             (Sperre 10 min)
+    Puffer mehr als 3 K unter Puffer-Maximum, 5 min            (Sperre 10 min)
+    Puffer mehr als 0,5 K waermer als Ofen, 15 min             (Sperre 10 min)
+    Puffer voll (>= MAX_TEMP - 3 K) oder Taste Aus             (Sperre 10 min)
+  Puffer-Maximum = hoechste Puffertemperatur seit dem letzten Pumpenstart.
+  Vorrang vor Aus und Sperre:
+    Fuehlerfehler (ausserhalb 0..130 Grad C): Pumpe ein
+    Ofen >= 85 Grad C und Puffer nicht voll: Pumpe ein
+  Handlauf: Taste Ein, endet nach 5 min oder mit Taste Aus.
+
+3. OFEN-LED (Rangfolge)
+  Fuehlerfehler: blinkt
+  Puffer > MAX_TEMP - DELTA - 22 K (Hysterese 3 K): Dauerlicht (nicht mehr nachlegen)
+  Pumpe laeuft: blinkt
+
+4. UNTERSCHIEDE ZUM ET 2
+  ET 2: ein ab 50 Grad C, aus unter 47 Grad C, keine zeitliche Abschaltlogik, max. Speicher 80..110 Grad C.
+  Die Ruecklaufanhebung uebernimmt in dieser Anlage ein Thermostat (60 Grad C).
+
+5. INBETRIEBNAHME
+  [ ] Temperaturen am HMI plausibel
+  [ ] Fuehler abklemmen: Pumpe ein, LED blinkt, HMI zeigt Stoerung
+  [ ] Taste Ein / Aus pruefen
+  [ ] Anheizen: Pumpe startet bei der HMI-Temperatur
+  [ ] Ausbrennen: Pumpe stoppt und startet nicht sofort wieder

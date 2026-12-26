@@ -1,0 +1,11 @@
+# TIA-Portal-Projektordner (nur Quellen in plc/src versionieren)
+*.ap21
+*.zap21
+IM/
+Logs/
+UserFiles/
+System/
+XRef/
+AdditionalFiles/
+.DS_Store
+Thumbs.db
