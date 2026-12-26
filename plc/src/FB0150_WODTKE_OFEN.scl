@@ -21,12 +21,12 @@ TITLE = FB0150_WODTKE_OFEN
 { S7_Optimized_Access := 'TRUE' }
 AUTHOR : Claude
 FAMILY : Heizung
-VERSION : 1.0
+VERSION : 1.1
 //Speicherladepumpe Wodtke Kaminofen, Nachbau ET2
    VAR_INPUT 
-      Ix_Blinktakt { ExternalVisible := 'False'} : Bool;   // [Signale] Blinktakt 1Hz
-      Ii_Fühler_Puffer { ExternalVisible := 'False'} : Int;   // [Messwerte] Fuehler Pufferspeicher PT1000 (1/10 Grad C)
-      Ii_Fühler_Ofen { ExternalVisible := 'False'} : Int;   // Fuehler Ofen (Wasserwaermetauscher) PT1000 (1/10 Grad C)
+      Ix_Blinktakt { ExternalVisible := 'False'} : Bool;   // [Signale] Blinktakt [1 Hz]
+      Ii_Fühler_Puffer { ExternalVisible := 'False'} : Int;   // [Messwerte] Fuehler Pufferspeicher PT1000 [1/10 Grad C]
+      Ii_Fühler_Ofen { ExternalVisible := 'False'} : Int;   // Fuehler Ofen (Wasserwaermetauscher) PT1000 [1/10 Grad C]
    END_VAR
 
    VAR_OUTPUT 
@@ -39,17 +39,17 @@ VERSION : 1.0
    END_VAR
 
    VAR 
-      Stmr_Diff {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // [Abschaltlogik] Ofen 2K unter Puffer-Maximum, 10 min
-      Stmr_Drop {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Puffer 3K unter Puffer-Maximum, 5 min
-      Stmr_Cold {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Ofen 0,5K unter Puffer, 15 min
-      Stmr_Lock {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Wiedereinschaltsperre
-      Stmr_Manual {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Dauer Handlauf
+      Stmr_Diff {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // [Abschaltlogik] Ofen mehr als 2 [K] unter Puffer-Maximum, 10 [min]
+      Stmr_Drop {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Puffer mehr als 3 [K] unter Puffer-Maximum, 5 [min]
+      Stmr_Cold {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Ofen mehr als 0,5 [K] unter Puffer, 15 [min]
+      Stmr_Lock {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Wiedereinschaltsperre [min]
+      Stmr_Manual {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Dauer Handlauf [min]
       Sx_PumpAuto : Bool;   // [Merker] Automatik: Pumpe angefordert
       Sx_Manual : Bool;   // Handlauf ueber HMI aktiv
       Sx_Lock : Bool;   // Wiedereinschaltsperre aktiv
       Sx_BufferFull : Bool;   // Puffer voll (mit Hysterese)
       Sx_LedFull : Bool;   // LED Puffer voll (mit Hysterese)
-      Sr_BufferMax : Real;   // hoechste Puffertemperatur seit Pumpenstart
+      Sr_BufferMax : Real;   // hoechste Puffertemperatur seit Pumpenstart [Grad C]
       Sx_StopOvenCold : Bool;   // [Diagnose] letzte Abschaltung: Ofen zu kalt
       Sx_StopDiff : Bool;   // letzte Abschaltung: Ofen unter Puffer-Maximum
       Sx_StopDrop : Bool;   // letzte Abschaltung: Puffer kuehlt ab
@@ -57,8 +57,8 @@ VERSION : 1.0
    END_VAR
 
    VAR_TEMP 
-      Tr_Buffer : Real;   // [Arbeitswerte] Temperatur Puffer
-      Tr_Oven : Real;   // Temperatur Ofen
+      Tr_Buffer : Real;   // [Arbeitswerte] Temperatur Puffer [Grad C]
+      Tr_Oven : Real;   // Temperatur Ofen [Grad C]
       Tx_ErrBuffer : Bool;   // Fuehlerfehler Puffer
       Tx_ErrOven : Bool;   // Fuehlerfehler Ofen
       Tx_Error : Bool;   // ein Fuehlerfehler liegt an
@@ -67,16 +67,20 @@ VERSION : 1.0
    END_VAR
 
    VAR CONSTANT 
-      HYST_OVEN : Real := 5.0;   // [Konstanten] Ofen-Hysterese: aus bei Temp_Pumpe_ein - HYST_OVEN
-      TEMP_EMERGENCY : Real := 85.0;   // ab dieser Ofentemperatur laeuft die Pumpe zwangsweise
-      LOCK_TIME : Time := T#10M;   // Pause nach Abschaltung durch Abschaltlogik oder Taste Aus
-      MANUAL_TIME : Time := T#5M;   // maximale Dauer Handlauf
+      HYST_OVEN : Real := 5.0;   // [Konstanten] Ofen-Hysterese: aus bei Temp_Pumpe_ein - HYST_OVEN [K]
+      TEMP_EMERGENCY : Real := 85.0;   // ab dieser Ofentemperatur laeuft die Pumpe zwangsweise [Grad C]
+      LOCK_TIME : Time := T#10M;   // Pause nach Abschaltung durch Abschaltlogik oder Taste Aus [min]
+      MANUAL_TIME : Time := T#5M;   // maximale Dauer Handlauf [min]
    END_VAR
 
 
 BEGIN
 	(*
 	FB0150_WODTKE_OFEN  -  Speicherladepumpe Kaminofen (S7-1500, SCL), Nachbau Wodtke ET2
+
+	 V0.1 - Ausgangsstand (ohne Datum)
+	 V1.1 - 26.12.2026 (keine Logikaenderung)
+	        - Einheiten in den Variablenkommentaren, Doku nach TIA-FB-Regeln
 
 	 V1.0 - 26.12.2026
 	        - Fuehlerfehler: Pumpe ein (wie ET2)

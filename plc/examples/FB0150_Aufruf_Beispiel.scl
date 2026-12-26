@@ -1,7 +1,7 @@
 ﻿// BEISPIEL (nicht kompilierfaehig ohne Anpassung): Aufruf im Zyklus-OB.
 // Instanz-DB, Variablen und HMI-Datenablage an das eigene Projekt anpassen.
 
-"FB0150_WODTKE_OFEN_DB"(
+"DB0150_WODTKE_OFEN"(
     Ix_Blinktakt     := <Taktmerker 1 Hz>,
     Ii_Fühler_Puffer := <AI PT1000 Puffer>,
     Ii_Fühler_Ofen   := <AI PT1000 Ofen>,

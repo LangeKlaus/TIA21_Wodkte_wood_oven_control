@@ -1,5 +1,5 @@
 FB0150_WODTKE_OFEN - Speicherladepumpe Kaminofen (Nachbau Wodtke ET 2)
-TIA Portal / S7-1500 (SCL), Version 1.0, Stand 26.12.2026
+TIA Portal / S7-1500 (SCL), Version 1.1, Stand 26.12.2026
 ================================================================================
 
 1. SCHNITTSTELLE
@@ -8,7 +8,12 @@ TIA Portal / S7-1500 (SCL), Version 1.0, Stand 26.12.2026
   Ii_Fühler_Ofen     Int    Ofentemperatur in 1/10 Grad C
   Ox_Pumpe_an        Bool   Speicherladepumpe
   Ox_LED             Bool   Ofen-LED
-  IOudt_HMI          UDT_HMI_Wodkte: DELTA (3.0), MAX_TEMP (95.0), Temp_Pumpe_ein (60.0), Anzeigen, Tasten
+  IOudt_HMI          UDT_HMI_Wodkte: DELTA [K] (3.0), MAX_TEMP [Grad C] (95.0),
+                     Temp_Pumpe_ein [Grad C] (60.0), Anzeigen, Tasten
+
+  Namenskonvention: Sektion I = Input, O = Output, IO = InOut, S = Static, T = Temp;
+  Typ x = Bool, r = Real, i = Int, tmr = Timer, udt = Datentyp.
+  Konstanten (GROSSBUCHSTABEN): HYST_OVEN, TEMP_EMERGENCY, LOCK_TIME, MANUAL_TIME.
 
 2. PUMPE
   Ein (Automatik): Ofen >= Temp_Pumpe_ein UND Ofen - Puffer > DELTA UND Puffer nicht voll UND keine Sperre
@@ -39,3 +44,13 @@ TIA Portal / S7-1500 (SCL), Version 1.0, Stand 26.12.2026
   [ ] Taste Ein / Aus pruefen
   [ ] Anheizen: Pumpe startet bei der HMI-Temperatur
   [ ] Ausbrennen: Pumpe stoppt und startet nicht sofort wieder
+
+6. BETRIEB
+  Nicht waehrend des Ofenbetriebs einspielen (Instanz-DB wird neu erzeugt). Keine Remanenz noetig.
+  Der Baustein ist noch nicht in TIA uebersetzt und nicht an der Anlage getestet.
+
+7. VERSIONEN
+  Version  Datum       Inhalt
+  0.1      -           Ausgangsstand
+  1.0      26.12.2026  Fuehlerfehler: Pumpe ein, Ofen-Hysterese, Sperre, Zwangslauf, Handlauf, Namenskonvention
+  1.1      26.12.2026  Einheiten in den Kommentaren, Doku ergaenzt (keine Logikaenderung)

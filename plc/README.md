@@ -5,6 +5,7 @@
 1. *Externe Quellen* → `src/FB0150_WODTKE_OFEN.scl` hinzufügen → *Bausteine aus Quelle generieren*.
 2. Bausteinaufruf aktualisieren (Instanz-DB wird neu erzeugt). Schnittstelle und `UDT_HMI_Wodkte` sind unverändert.
 3. Nicht während des Ofenbetriebs einspielen.
+4. Keine Remanenz nötig: Nach einem Neustart wird die Anforderung aus den Temperaturen neu gebildet.
 
 ## Voraussetzungen
 

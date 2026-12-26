@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## [1.1] - 2026-12-26
+### Geändert
+- Einheiten in den Variablenkommentaren, Bausteinbeschreibung um Namenskonvention und Versionstabelle ergänzt,
+  Instanz-DB im Beispiel heißt `DB0150_WODTKE_OFEN`. Keine Logikänderung.
+
 ## [1.0] - 2026-12-26
 Erste Version im Repository, überarbeitet aus dem bisherigen Projektstand (0.1).
 

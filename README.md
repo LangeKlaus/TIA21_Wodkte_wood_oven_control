@@ -4,7 +4,7 @@ Speicherladepumpe für einen wassergeführten Wodtke-Kaminofen auf einer **Sieme
 Nachbau der Funktion des Wodtke-Elektronikthermostats **ET 2**, ergänzt um eine Abschaltlogik, damit der warme
 Pufferspeicher nicht durch den ausgebrannten Ofen gepumpt wird.
 
-**Aktuelle Version:** Baustein `FB0150_WODTKE_OFEN` V1.0 (26.12.2026), siehe [CHANGELOG](CHANGELOG.md).
+**Aktuelle Version:** Baustein `FB0150_WODTKE_OFEN` V1.1 (26.12.2026), siehe [CHANGELOG](CHANGELOG.md).
 
 ## Funktionen
 
