@@ -5,7 +5,8 @@
 1. *Externe Quellen* → `src/FB0150_WODTKE_OFEN.scl` hinzufügen → *Bausteine aus Quelle generieren*.
 2. Bausteinaufruf aktualisieren (Instanz-DB wird neu erzeugt). Schnittstelle und `UDT_HMI_Wodkte` sind unverändert.
 3. Nicht während des Ofenbetriebs einspielen.
-4. Keine Remanenz nötig: Nach einem Neustart wird die Anforderung aus den Temperaturen neu gebildet.
+4. Remanenz: Die Regelungszustände stehen im Baustein unter `VAR RETAIN`. Im DB der HMI-Werte die Remanenz
+   setzen, damit DELTA, MAX_TEMP und Temp_Pumpe_ein einen Netzausfall überstehen.
 
 ## Voraussetzungen
 

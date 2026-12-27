@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## [1.3] - 2026-12-27
+### Geändert
+- Zustände der Regelung sind remanent: nach Stromausfall läuft die Automatik im alten Zustand weiter.
+  Handlauf und Zeiten starten neu.
+- Versionslog im Baustein fortlaufend (aufsteigend) sortiert.
+
 ## [1.2] - 2026-12-27
 ### Behoben
 - Pumpe wälzte nach dem Ausbrennen stundenlang Wasser zwischen Puffer und Ofen um. Neu: Aus, wenn der Ofen
