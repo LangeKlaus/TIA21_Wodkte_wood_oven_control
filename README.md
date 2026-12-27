@@ -4,12 +4,12 @@ Speicherladepumpe für einen wassergeführten Wodtke-Kaminofen auf einer **Sieme
 Nachbau der Funktion des Wodtke-Elektronikthermostats **ET 2**, ergänzt um eine Abschaltlogik, damit der warme
 Pufferspeicher nicht durch den ausgebrannten Ofen gepumpt wird.
 
-**Aktuelle Version:** Baustein `FB0150_WODTKE_OFEN` V1.1 (26.12.2026), siehe [CHANGELOG](CHANGELOG.md).
+**Aktuelle Version:** Baustein `FB0150_WODTKE_OFEN` V1.2 (27.12.2026), siehe [CHANGELOG](CHANGELOG.md).
 
 ## Funktionen
 
 - Einschalten ab `Temp_Pumpe_ein` (HMI, z. B. 60 °C) und Ofen mehr als `DELTA` wärmer als der Puffer.
-- Ausschalten 5 K unter der Einschalttemperatur oder durch die Abschaltlogik, danach 10 min Sperre.
+- Ausschalten nach 3 min unter der Einschalttemperatur (sofort bei 5 K darunter) oder durch die Abschaltlogik, danach 10 min Sperre.
 - Zwangslauf ab 85 °C Ofentemperatur, solange der Puffer nicht voll ist.
 - Pumpe ein bei Fühlerfehler, Pumpe aus bei vollem Puffer.
 - Ofen-LED für „Puffer voll“, Betrieb und Störung; Handlauf über HMI (max. 5 min).

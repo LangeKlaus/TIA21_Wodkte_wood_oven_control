@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## [1.2] - 2026-12-27
+### Behoben
+- Pumpe wälzte nach dem Ausbrennen stundenlang Wasser zwischen Puffer und Ofen um. Neu: Aus, wenn der Ofen
+  3 min unter `Temp_Pumpe_ein` liegt, und Aus mit Sperre, wenn Ofen − Puffer 10 min unter 1 K liegt.
+
 ## [1.1] - 2026-12-26
 ### Geändert
 - Einheiten in den Variablenkommentaren, Bausteinbeschreibung um Namenskonvention und Versionstabelle ergänzt,

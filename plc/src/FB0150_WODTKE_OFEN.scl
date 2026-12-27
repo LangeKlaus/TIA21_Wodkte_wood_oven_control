@@ -21,7 +21,7 @@ TITLE = FB0150_WODTKE_OFEN
 { S7_Optimized_Access := 'TRUE' }
 AUTHOR : Claude
 FAMILY : Heizung
-VERSION : 1.1
+VERSION : 1.2
 //Speicherladepumpe Wodtke Kaminofen, Nachbau ET2
    VAR_INPUT 
       Ix_Blinktakt { ExternalVisible := 'False'} : Bool;   // [Signale] Blinktakt [1 Hz]
@@ -41,6 +41,8 @@ VERSION : 1.1
    VAR 
       Stmr_Diff {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // [Abschaltlogik] Ofen mehr als 2 [K] unter Puffer-Maximum, 10 [min]
       Stmr_Drop {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Puffer mehr als 3 [K] unter Puffer-Maximum, 5 [min]
+      Stmr_Below {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Ofen unter Temp_Pumpe_ein [min]
+      Stmr_Spread {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Ofen kaum waermer als Puffer [min]
       Stmr_Cold {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Ofen mehr als 0,5 [K] unter Puffer, 15 [min]
       Stmr_Lock {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Wiedereinschaltsperre [min]
       Stmr_Manual {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;   // Dauer Handlauf [min]
@@ -54,6 +56,8 @@ VERSION : 1.1
       Sx_StopDiff : Bool;   // letzte Abschaltung: Ofen unter Puffer-Maximum
       Sx_StopDrop : Bool;   // letzte Abschaltung: Puffer kuehlt ab
       Sx_StopCold : Bool;   // letzte Abschaltung: Ofen kaelter als Puffer
+      Sx_StopBelow : Bool;   // letzte Abschaltung: Ofen laenger unter Temp_Pumpe_ein
+      Sx_StopSpread : Bool;   // letzte Abschaltung: keine Waerme vom Ofen (Spreizung)
    END_VAR
 
    VAR_TEMP 
@@ -71,6 +75,9 @@ VERSION : 1.1
       TEMP_EMERGENCY : Real := 85.0;   // ab dieser Ofentemperatur laeuft die Pumpe zwangsweise [Grad C]
       LOCK_TIME : Time := T#10M;   // Pause nach Abschaltung durch Abschaltlogik oder Taste Aus [min]
       MANUAL_TIME : Time := T#5M;   // maximale Dauer Handlauf [min]
+      SPREAD_MIN : Real := 1.0;   // Ofen - Puffer darunter: Ofen liefert keine Waerme [K]
+      BELOW_TIME : Time := T#3M;   // Nachlauf unter Temp_Pumpe_ein [min]
+      SPREAD_TIME : Time := T#10M;   // Zeit ohne Spreizung bis Aus [min]
    END_VAR
 
 
@@ -79,6 +86,10 @@ BEGIN
 	FB0150_WODTKE_OFEN  -  Speicherladepumpe Kaminofen (S7-1500, SCL), Nachbau Wodtke ET2
 
 	 V0.1 - Ausgangsstand (ohne Datum)
+	 V1.2 - 27.12.2026
+	        - Aus, wenn der Ofen 3 min unter Temp_Pumpe_ein liegt
+	        - Aus mit Sperre, wenn Ofen - Puffer 10 min unter 1 K liegt
+
 	 V1.1 - 26.12.2026 (keine Logikaenderung)
 	        - Einheiten in den Variablenkommentaren, Doku nach TIA-FB-Regeln
 
@@ -138,6 +149,8 @@ BEGIN
 	    #Sx_StopDiff := FALSE;
 	    #Sx_StopDrop := FALSE;
 	    #Sx_StopCold := FALSE;
+	    #Sx_StopBelow := FALSE;
+	    #Sx_StopSpread := FALSE;
 	END_IF;
 
 	IF #Sx_PumpAuto AND (#Tr_Buffer > #Sr_BufferMax) THEN
@@ -151,6 +164,8 @@ BEGIN
 	#Stmr_Diff(IN := #Sx_PumpAuto AND ((#Sr_BufferMax - #Tr_Oven) > 2.0), PT := T#10M);
 	#Stmr_Drop(IN := #Sx_PumpAuto AND ((#Sr_BufferMax - #Tr_Buffer) > 3.0), PT := T#5M);
 	#Stmr_Cold(IN := #Sx_PumpAuto AND ((#Tr_Buffer - #Tr_Oven) > 0.5), PT := T#15M);
+	#Stmr_Below(IN := #Sx_PumpAuto AND (#Tr_Oven < #IOudt_HMI.Temp_Pumpe_ein), PT := #BELOW_TIME);
+	#Stmr_Spread(IN := #Sx_PumpAuto AND ((#Tr_Oven - #Tr_Buffer) < #SPREAD_MIN), PT := #SPREAD_TIME);
 
 	IF #Sx_PumpAuto THEN
 	    IF #Tx_Error THEN
@@ -159,11 +174,16 @@ BEGIN
 	    ELSIF #Tr_Oven < (#IOudt_HMI.Temp_Pumpe_ein - #HYST_OVEN) THEN
 	        #Sx_StopOvenCold := TRUE;
 	        #Sx_PumpAuto := FALSE;
-	    ELSIF #Stmr_Diff.Q OR #Stmr_Drop.Q OR #Stmr_Cold.Q
+	    ELSIF #Stmr_Below.Q THEN
+	        // ohne Sperre, Neustart ueber die Einschaltbedingung
+	        #Sx_StopBelow := TRUE;
+	        #Sx_PumpAuto := FALSE;
+	    ELSIF #Stmr_Diff.Q OR #Stmr_Drop.Q OR #Stmr_Cold.Q OR #Stmr_Spread.Q
 	        OR #Sx_BufferFull OR #IOudt_HMI.HMI_Taste_aus THEN
 	        #Sx_StopDiff := #Stmr_Diff.Q;
 	        #Sx_StopDrop := #Stmr_Drop.Q;
 	        #Sx_StopCold := #Stmr_Cold.Q;
+	        #Sx_StopSpread := #Stmr_Spread.Q;
 	        #Sx_Lock := TRUE;
 	        #Sx_PumpAuto := FALSE;
 	    END_IF;
