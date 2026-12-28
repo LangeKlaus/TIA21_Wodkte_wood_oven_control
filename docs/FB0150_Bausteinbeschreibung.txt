@@ -1,5 +1,5 @@
 FB0150_WODTKE_OFEN - Speicherladepumpe Kaminofen (Nachbau Wodtke ET 2)
-TIA Portal / S7-1500 (SCL), Version 1.3, Stand 27.12.2026
+TIA Portal / S7-1500 (SCL), Version 1.4, Stand 28.12.2026
 ================================================================================
 
 1. SCHNITTSTELLE
@@ -14,18 +14,22 @@ TIA Portal / S7-1500 (SCL), Version 1.3, Stand 27.12.2026
   Namenskonvention: Sektion I = Input, O = Output, IO = InOut, S = Static, T = Temp;
   Typ x = Bool, r = Real, i = Int, tmr = Timer, udt = Datentyp.
   Konstanten (GROSSBUCHSTABEN): HYST_OVEN, TEMP_EMERGENCY, LOCK_TIME, MANUAL_TIME,
-  SPREAD_MIN, BELOW_TIME, SPREAD_TIME.
+  SPREAD_MIN, BELOW_TIME, SPREAD_TIME, RESTART_HYST, OVEN_OUT, DROP_SPREAD,
+  OVERRIDE_HYST, OVERRIDE_SPREAD.
 
 2. PUMPE
   Ein (Automatik): Ofen >= Temp_Pumpe_ein UND Ofen - Puffer > DELTA UND Puffer nicht voll UND keine Sperre
+    Nach einem Automatik-Aus erst ab Temp_Pumpe_ein + 3 K, bis der Ofen unter 40 Grad C war
   Aus:
     Ofen < Temp_Pumpe_ein - 5 K                                (ohne Sperre)
     Ofen unter Temp_Pumpe_ein, 3 min                          (ohne Sperre)
     Ofen - Puffer unter 1 K, 10 min                           (Sperre 10 min)
     Ofen mehr als 2 K unter Puffer-Maximum, 10 min             (Sperre 10 min)
-    Puffer mehr als 3 K unter Puffer-Maximum, 5 min            (Sperre 10 min)
+    Puffer 3 K unter Maximum und Ofen - Puffer unter 5 K, 5 min (Sperre 10 min)
     Puffer mehr als 0,5 K waermer als Ofen, 15 min             (Sperre 10 min)
     Puffer voll (>= MAX_TEMP - 3 K) oder Taste Aus             (Sperre 10 min)
+  Die Sperre der Abschaltlogik (nicht Taste Aus) faellt weg, wenn Ofen >= Temp_Pumpe_ein + 5 K
+  und Ofen - Puffer > 10 K.
   Puffer-Maximum = hoechste Puffertemperatur seit dem letzten Pumpenstart.
   Vorrang vor Aus und Sperre:
     Fuehlerfehler (ausserhalb 0..130 Grad C): Pumpe ein
@@ -51,6 +55,7 @@ TIA Portal / S7-1500 (SCL), Version 1.3, Stand 27.12.2026
 6. BETRIEB
   Nicht waehrend des Ofenbetriebs einspielen (Instanz-DB wird neu erzeugt). Remanenz: VAR RETAIN im Baustein (Pumpe Automatik, Sperre,
   Puffer voll, LED, Puffer-Maximum, Diagnose). Handlauf und Zeiten sind nicht remanent.
+  Ab V1.4 ist auch der Wiedereinschalt-Aufschlag remanent.
   Die HMI-Werte (DELTA, MAX_TEMP, Temp_Pumpe_ein) liegen im DB ausserhalb des Bausteins:
   dort die Remanenz setzen, sonst gelten nach Netzausfall die Startwerte.
   Der Baustein ist noch nicht in TIA uebersetzt und nicht an der Anlage getestet.
@@ -62,3 +67,4 @@ TIA Portal / S7-1500 (SCL), Version 1.3, Stand 27.12.2026
   1.1      26.12.2026  Einheiten in den Kommentaren, Doku ergaenzt (keine Logikaenderung)
   1.2      27.12.2026  Aus unter Temp_Pumpe_ein (3 min) und ohne Spreizung (10 min)
   1.3      27.12.2026  Zustaende remanent, Versionslog aufsteigend
+  1.4      28.12.2026  Puffer-Abfall nur bei kleiner Spreizung, Sperre aufhebbar, Aufschlag beim Wiedereinschalten

@@ -1,5 +1,12 @@
 # Änderungsverlauf
 
+## [1.4] - 2026-12-28
+### Behoben
+- Pumpe blieb beim schnellen Aufheizen gesperrt, weil ein Abfall der Puffertemperatur sie abgeschaltet hatte.
+  Dieser Abfall zählt nur noch, wenn Ofen − Puffer unter 5 K liegt. Die Sperre fällt ab 65 °C und 10 K Spreizung weg.
+- Pumpe taktete beim Ausbrennen um 60 °C. Nach einem Automatik-Aus startet sie erst 3 K höher,
+  bis der Ofen unter 40 °C war.
+
 ## [1.3] - 2026-12-27
 ### Geändert
 - Zustände der Regelung sind remanent: nach Stromausfall läuft die Automatik im alten Zustand weiter.

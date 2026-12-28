@@ -21,7 +21,7 @@ TITLE = FB0150_WODTKE_OFEN
 { S7_Optimized_Access := 'TRUE' }
 AUTHOR : Claude
 FAMILY : Heizung
-VERSION : 1.3
+VERSION : 1.4
 //Speicherladepumpe Wodtke Kaminofen, Nachbau ET2
    VAR_INPUT 
       Ix_Blinktakt { ExternalVisible := 'False'} : Bool;   // [Signale] Blinktakt [1 Hz]
@@ -60,11 +60,13 @@ VERSION : 1.3
       Sx_StopCold : Bool;   // letzte Abschaltung: Ofen kaelter als Puffer
       Sx_StopBelow : Bool;   // letzte Abschaltung: Ofen laenger unter Temp_Pumpe_ein
       Sx_StopSpread : Bool;   // letzte Abschaltung: keine Waerme vom Ofen (Spreizung)
+      Sx_Restart : Bool;   // Wiedereinschalten erst RESTART_HYST hoeher
    END_VAR
 
    VAR_TEMP 
       Tr_Buffer : Real;   // [Arbeitswerte] Temperatur Puffer [Grad C]
       Tr_Oven : Real;   // Temperatur Ofen [Grad C]
+      Tr_StartTemp : Real;   // gueltige Einschalttemperatur [Grad C]
       Tx_ErrBuffer : Bool;   // Fuehlerfehler Puffer
       Tx_ErrOven : Bool;   // Fuehlerfehler Ofen
       Tx_Error : Bool;   // ein Fuehlerfehler liegt an
@@ -80,6 +82,11 @@ VERSION : 1.3
       SPREAD_MIN : Real := 1.0;   // Ofen - Puffer darunter: Ofen liefert keine Waerme [K]
       BELOW_TIME : Time := T#3M;   // Nachlauf unter Temp_Pumpe_ein [min]
       SPREAD_TIME : Time := T#10M;   // Zeit ohne Spreizung bis Aus [min]
+      RESTART_HYST : Real := 3.0;   // Aufschlag beim Wiedereinschalten nach Automatik-Aus [K]
+      OVEN_OUT : Real := 40.0;   // Ofen darunter: Feuer aus, Aufschlag aufheben [Grad C]
+      DROP_SPREAD : Real := 5.0;   // Puffer-Abfall zaehlt nur, wenn Ofen - Puffer darunter [K]
+      OVERRIDE_HYST : Real := 5.0;   // Sperre aufheben ab Temp_Pumpe_ein + OVERRIDE_HYST [K]
+      OVERRIDE_SPREAD : Real := 10.0;   // und Ofen - Puffer darueber [K]
    END_VAR
 
 
@@ -106,6 +113,11 @@ BEGIN
 	 V1.3 - 27.12.2026
 	        - Zustaende der Regelung remanent (Pumpe, Sperre, Puffer voll, LED, Puffer-Maximum, Diagnose)
 	        - Handlauf und Zeiten bewusst nicht remanent; Versionslog aufsteigend sortiert
+
+	 V1.4 - 28.12.2026
+	        - Puffer-Abfall schaltet nur ab, wenn Ofen - Puffer unter 5 K liegt (Warmwasserzapfung)
+	        - Sperre faellt weg, wenn der Ofen wieder deutlich heizt (65 Grad und 10 K Spreizung)
+	        - Nach Automatik-Aus erst 3 K hoeher wieder ein, bis der Ofen unter 40 Grad war
 
 	 Namenskonvention:
 	   I = Input, O = Output, IO = InOut, S = Static, T = Temp
@@ -147,8 +159,23 @@ BEGIN
 	// ======================================================
 	// 3) AUTOMATIK EINSCHALTEN
 	// ======================================================
+	// Ofen heizt wieder kraeftig: Sperre der Abschaltlogik aufheben (nicht nach Taste Aus)
+	IF #Sx_Lock AND (#Sx_StopDiff OR #Sx_StopDrop OR #Sx_StopCold OR #Sx_StopSpread)
+	    AND (#Tr_Oven >= (#IOudt_HMI.Temp_Pumpe_ein + #OVERRIDE_HYST))
+	    AND ((#Tr_Oven - #Tr_Buffer) > #OVERRIDE_SPREAD) THEN
+	    #Sx_Lock := FALSE;
+	END_IF;
+
+	IF #Tr_Oven < #OVEN_OUT THEN
+	    #Sx_Restart := FALSE;
+	END_IF;
+	#Tr_StartTemp := #IOudt_HMI.Temp_Pumpe_ein;
+	IF #Sx_Restart THEN
+	    #Tr_StartTemp := #Tr_StartTemp + #RESTART_HYST;
+	END_IF;
+
 	IF NOT #Sx_PumpAuto AND NOT #Sx_Lock AND NOT #Sx_BufferFull AND NOT #Tx_Error
-	    AND (#Tr_Oven >= #IOudt_HMI.Temp_Pumpe_ein)
+	    AND (#Tr_Oven >= #Tr_StartTemp)
 	    AND ((#Tr_Oven - #Tr_Buffer) > #IOudt_HMI.DELTA) THEN
 	    #Sx_PumpAuto := TRUE;
 	    #Sr_BufferMax := #Tr_Buffer;
@@ -169,7 +196,8 @@ BEGIN
 	//    (Puffer nicht durch den kalten Ofen leerpumpen)
 	// ======================================================
 	#Stmr_Diff(IN := #Sx_PumpAuto AND ((#Sr_BufferMax - #Tr_Oven) > 2.0), PT := T#10M);
-	#Stmr_Drop(IN := #Sx_PumpAuto AND ((#Sr_BufferMax - #Tr_Buffer) > 3.0), PT := T#5M);
+	#Stmr_Drop(IN := #Sx_PumpAuto AND ((#Sr_BufferMax - #Tr_Buffer) > 3.0)
+	    AND ((#Tr_Oven - #Tr_Buffer) < #DROP_SPREAD), PT := T#5M);
 	#Stmr_Cold(IN := #Sx_PumpAuto AND ((#Tr_Buffer - #Tr_Oven) > 0.5), PT := T#15M);
 	#Stmr_Below(IN := #Sx_PumpAuto AND (#Tr_Oven < #IOudt_HMI.Temp_Pumpe_ein), PT := #BELOW_TIME);
 	#Stmr_Spread(IN := #Sx_PumpAuto AND ((#Tr_Oven - #Tr_Buffer) < #SPREAD_MIN), PT := #SPREAD_TIME);
@@ -180,10 +208,12 @@ BEGIN
 	        #Sx_PumpAuto := FALSE;
 	    ELSIF #Tr_Oven < (#IOudt_HMI.Temp_Pumpe_ein - #HYST_OVEN) THEN
 	        #Sx_StopOvenCold := TRUE;
+	        #Sx_Restart := TRUE;
 	        #Sx_PumpAuto := FALSE;
 	    ELSIF #Stmr_Below.Q THEN
 	        // ohne Sperre, Neustart ueber die Einschaltbedingung
 	        #Sx_StopBelow := TRUE;
+	        #Sx_Restart := TRUE;
 	        #Sx_PumpAuto := FALSE;
 	    ELSIF #Stmr_Diff.Q OR #Stmr_Drop.Q OR #Stmr_Cold.Q OR #Stmr_Spread.Q
 	        OR #Sx_BufferFull OR #IOudt_HMI.HMI_Taste_aus THEN
@@ -192,6 +222,7 @@ BEGIN
 	        #Sx_StopCold := #Stmr_Cold.Q;
 	        #Sx_StopSpread := #Stmr_Spread.Q;
 	        #Sx_Lock := TRUE;
+	        #Sx_Restart := TRUE;
 	        #Sx_PumpAuto := FALSE;
 	    END_IF;
 	END_IF;
