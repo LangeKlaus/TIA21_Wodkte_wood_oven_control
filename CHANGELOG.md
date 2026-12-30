@@ -1,6 +1,8 @@
 # Änderungsverlauf
 
 ## [1.4] - 2026-12-28
+An der Anlage im Heizbetrieb getestet am 29.12.2026.
+
 ### Behoben
 - Pumpe blieb beim schnellen Aufheizen gesperrt, weil ein Abfall der Puffertemperatur sie abgeschaltet hatte.
   Dieser Abfall zählt nur noch, wenn Ofen − Puffer unter 5 K liegt. Die Sperre fällt ab 65 °C und 10 K Spreizung weg.

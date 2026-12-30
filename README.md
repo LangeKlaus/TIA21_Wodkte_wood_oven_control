@@ -24,7 +24,7 @@ docs/           Bausteinbeschreibung
 
 ## Hinweise
 
-- Mit KI-Unterstützung (Claude) erstellt, noch nicht in TIA übersetzt und nicht an der Anlage getestet.
+- Mit KI-Unterstützung (Claude) erstellt, V1.4 an der Anlage im Heizbetrieb getestet (29.12.2026).
 - Die SPS-Logik ersetzt nicht die thermische Ablaufsicherung des Ofens.
 - Kein Produkt der wodtke GmbH.
 

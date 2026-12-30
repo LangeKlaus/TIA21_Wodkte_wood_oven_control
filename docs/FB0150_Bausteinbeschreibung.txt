@@ -58,7 +58,7 @@ TIA Portal / S7-1500 (SCL), Version 1.4, Stand 28.12.2026
   Ab V1.4 ist auch der Wiedereinschalt-Aufschlag remanent.
   Die HMI-Werte (DELTA, MAX_TEMP, Temp_Pumpe_ein) liegen im DB ausserhalb des Bausteins:
   dort die Remanenz setzen, sonst gelten nach Netzausfall die Startwerte.
-  Der Baustein ist noch nicht in TIA uebersetzt und nicht an der Anlage getestet.
+  V1.4 ist an der Anlage im Heizbetrieb getestet (29.12.2026).
 
 7. VERSIONEN
   Version  Datum       Inhalt
