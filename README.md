@@ -6,6 +6,8 @@ Pufferspeicher nicht durch den ausgebrannten Ofen gepumpt wird.
 
 **Aktuelle Version:** Baustein `FB0150_WODTKE_OFEN` V1.4 (28.12.2026), siehe [CHANGELOG](CHANGELOG.md).
 
+**Gesamtdokumentation mit Einstellungen und Regelungskurve:** [docs/FB0150_Gesamtdokumentation.md](docs/FB0150_Gesamtdokumentation.md)
+
 ## Funktionen
 
 - Einschalten ab `Temp_Pumpe_ein` (HMI, z. B. 60 °C) und Ofen mehr als `DELTA` wärmer als der Puffer.
